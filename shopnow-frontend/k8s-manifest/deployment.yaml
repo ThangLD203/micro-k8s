@@ -1,0 +1,95 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shopnow-frontend-deployment
+  namespace: shopnow
+  labels:
+    app: shopnow-frontend
+
+spec:
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: shopnow-frontend
+
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+
+  template:
+    metadata:
+      labels:
+        app: shopnow-frontend
+
+    spec:
+      containers:
+        - name: shopnow-frontend
+          image: harbor.2win.store/shopnow/frontend:v1
+          imagePullPolicy: Always
+
+          ports:
+            - containerPort: 80
+
+      imagePullSecrets:
+        - name: shopnow-harbor-secret
+
+---
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: shopnow-frontend-service
+  namespace: shopnow
+
+spec:
+  internalTrafficPolicy: Cluster
+
+  ipFamilies:
+    - IPv4
+
+  ipFamilyPolicy: SingleStack
+
+  selector:
+    app: shopnow-frontend
+
+  type: ClusterIP
+
+  ports:
+    - name: tcp
+      port: 80
+      targetPort: 80
+      protocol: TCP
+
+  sessionAffinity: None
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+
+metadata:
+  name: shopnow-frontend-ingress
+  namespace: shopnow
+
+  labels:
+    app.kubernetes.io/name: shopnow-frontend
+
+spec:
+  ingressClassName: nginx
+
+  rules:
+    - host: shopnow-frontend.2win.store
+
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+
+            backend:
+              service:
+                name: shopnow-frontend-service
+
+                port:
+                  number: 80
